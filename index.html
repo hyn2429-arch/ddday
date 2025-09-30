@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>D-Day Widget</title>
+  <style>
+    :root {
+      --header-from: #3ec8e3; /* 상단바 색: 마지막 이미지 좌측 */
+      --header-to:   #2f93b5; /* 상단바 색: 마지막 이미지 우측 */
+      --badge-bg:    #ff6b6b; /* D-day 배지 색 */
+      --window-bg:   #ffffff; /* 창 배경 */
+      --radius:      14px;
+      --shadow:      0 10px 24px rgba(0,0,0,.15);
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      display: grid; place-items: center;
+      background: #f6f7fb;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans KR', Arial, sans-serif;
+    }
+    .window {
+      width: 320px; /* 기존 300px → 약간 넓힘: 이미지 여유 */
+      border-radius: var(--radius);
+      background: var(--window-bg);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      position: relative;
+    }
+    .window__header {
+      height: 36px;
+      background: linear-gradient(135deg, var(--header-from), var(--header-to));
+      display: flex; align-items: center;
+      padding: 0 10px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.9); margin-right: 6px; }
+    .window__content { padding: 16px 16px 28px; display: grid; place-items: center; }
+    .icon { width: 100%; height: 190px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #ffffff; overflow: hidden; }
+    .icon img, .icon svg { width: var(--icon-w, 80%); height: auto; max-width: 100%; max-height: 100%; object-fit: contain; display: block; transform: translate(var(--icon-x, 0px), var(--icon-y, 0px)); }
+    .badge {
+      position: absolute; right: 12px; bottom: 12px;
+      background: var(--badge-bg); color: #fff;
+      font-weight: 700; font-size: 14px; letter-spacing: .5px;
+      padding: 7px 12px; border-radius: 10px; box-shadow: 0 6px 14px rgba(0,0,0,.18);
+    }
+  </style>
+</head>
+<body>
+  <div class="window" role="group" aria-label="D-Day 위젯">
+    <div class="window__header">
+      <div class="dot"></div>
+      <div class="dot" style="opacity:.75"></div>
+      <div class="dot" style="opacity:.55"></div>
+    </div>
+    <div class="window__content">
+      <div class="icon" aria-hidden="true">
+        <img id="icon" alt="네잎클로버" src="" referrerpolicy="no-referrer" crossorigin="anonymous" loading="eager" decoding="async" />
+      </div>
+      <div id="badge" class="badge">D-00</div>
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      // 1) D-DAY 계산 (기준일 고정: 2015-09-07)
+      const base = new Date('2015-09-07T00:00:00');
+      const today = new Date();
+      const diff = Math.floor((base - new Date(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000);
+      const badgeEl = document.getElementById('badge');
+      if (diff === 0) badgeEl.textContent = 'D-DAY';
+      else if (diff > 0) badgeEl.textContent = `D-${diff}`;
+      else badgeEl.textContent = `D+${Math.abs(diff)}`;
+
+      // 2) 아이콘 로딩 (쿼리 파라미터 ?icon=URL 우선)
+      const params = new URLSearchParams(window.location.search);
+      const defaultIcon = 'https://img1.daumcdn.net/thumb/R1280x0/?scode=mtistory2&fname=https%3A%2F%2Fblog.kakaocdn.net%2Fdna%2FbhsMuX%2FbtsQVQl5f4D%2FAAAAAAAAAAAAAAAAAAAAAI24C-0jzmW-GI9gLeO2DaYgKIO1cHQ3RaoL9yhX-Qr-%2Fimg.png%3Fcredential%3DyqXZFxpELC7KVnFOS48ylbz2pIh7yKj8%26expires%3D1759244399%26allow_ip%3D%26allow_referer%3D%26signature%3DAhwq4JLf%252Fc8Cg3CkLuj0giBDyGs%253D';
+      const iconUrl = params.get('icon') || defaultIcon;
+      // 위치/크기 조절 파라미터 (?iw=80&ix=0&iy=0)
+      const iw = parseFloat(params.get('iw')); // %
+      const ix = parseFloat(params.get('ix')); // px
+      const iy = parseFloat(params.get('iy')); // px
+      const root = document.documentElement;
+      if (!isNaN(iw)) root.style.setProperty('--icon-w', `${iw}%`);
+      if (!isNaN(ix)) root.style.setProperty('--icon-x', `${ix}px`);
+      if (!isNaN(iy)) root.style.setProperty('--icon-y', `${iy}px`); // ← 문자열이 완결된 형태로 고정
+
+      const img = document.getElementById('icon');
+      const iconBox = document.querySelector('.icon');
+
+      // 3) SVG 폴백 (외부 아이콘이 실패할 때 대체)
+      const fallbackSVG = `\
+<svg width="120" height="120" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-label="네잎클로버">\
+  <defs>\
+    <radialGradient id="g" cx="50%" cy="50%" r="60%">\
+      <stop offset="0%" stop-color="#5ad66f"/>\
+      <stop offset="100%" stop-color="#2e9f45"/>\
+    </radialGradient>\
+  </defs>\
+  <g fill="url(#g)" stroke="#1f7a32" stroke-width="2" opacity="0.95">\
+    <path d="M60 18c-10 0-18 8-18 18s8 18 18 18 18-8 18-18-8-18-18-18z"/>\
+    <path d="M102 60c0-10-8-18-18-18s-18 8-18 18 8 18 18 18 18-8 18-18z"/>\
+    <path d="M60 102c10 0 18-8 18-18s-8-18-18-18-18 8-18 18 8 18 18 18z"/>\
+    <path d="M18 60c0 10 8 18 18 18s18-8 18-18-8-18-18-18-18 8-18 18z"/>\
+  </g>\
+  <path d="M60 102c-6 10-10 14-12 18" stroke="#1f7a32" stroke-width="4" fill="none" stroke-linecap="round"/>\
+</svg>`;
+
+      let loaded = false;
+      img.addEventListener('load', () => { loaded = true; });
+      img.addEventListener('error', () => {
+        img.remove();
+        iconBox.insertAdjacentHTML('beforeend', fallbackSVG);
+      });
+
+      // 노션 이미지가 비공개면 403이 날 수 있으므로, 브라우저에서 직접 열리는지 확인 필요
+      img.src = iconUrl;
+
+      // 느린 네트워크 또는 CORS 무응답 대비 타임아웃 폴백 (5초)
+      setTimeout(() => {
+        if (!loaded && img.isConnected) {
+          img.remove();
+          iconBox.insertAdjacentHTML('beforeend', fallbackSVG);
+        }
+      }, 5000);
+
+      // 4) 간단 테스트(콘솔) — 레그레션 방지용
+      try {
+        console.assert(typeof iconUrl === 'string' && iconUrl.length > 0, 'iconUrl should be a non-empty string');
+        console.assert(document.getElementById('badge'), '#badge exists');
+        console.assert(document.querySelector('.icon'), '.icon exists');
+      } catch (e) { console.error('[TEST] assertion failed:', e); }
+    })();
+  </script>
+</body>
+</html>
